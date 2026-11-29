@@ -1,9 +1,11 @@
+// src/modules/providers/http-provider.module.ts
+
 import { Global, Module } from '@nestjs/common';
+import { HttpModule } from '@nestjs/axios';
 import { EmqxApiService } from './http/emqx-api.service.js';
 import { SettingsModule } from '../settings/settings.module.js';
-import { HttpModule } from '@nestjs/axios';
 import { MqttProviderModule } from './mqtt-provider.module.js';
-
+import { WebsocketsProviderModule } from './websockets-provider.module.js';
 
 @Global()
 @Module({
@@ -11,15 +13,14 @@ import { MqttProviderModule } from './mqtt-provider.module.js';
     HttpModule,
     SettingsModule,
     MqttProviderModule,
-    //MqttProviderModule,
-    //WebsocketsProviderModule,
+    WebsocketsProviderModule,
   ],
   providers: [EmqxApiService],
   exports: [
     HttpModule,
     EmqxApiService,
     MqttProviderModule,
-    //WebsocketsProviderModule,
+    WebsocketsProviderModule,
   ],
 })
 export class HttpProviderModule {}
