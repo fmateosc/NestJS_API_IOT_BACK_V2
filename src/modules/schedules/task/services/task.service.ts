@@ -23,6 +23,7 @@ import { TaskDto } from '../dtos/task.dto.js';
 import { QueryBuilderUtil } from '../../../../util/query-builder.util.js';
 import { UpdateTaskDto } from '../dtos/update.task.dto.js';
 import { PaginationDto } from '../../../../common/dtos/pagination.dto.js';
+import { WebsocketsGateway } from '../../../providers/websockets/websockets.gateway.js';
 
 @Injectable()
 export class TaskService implements OnModuleInit {
@@ -36,8 +37,8 @@ export class TaskService implements OnModuleInit {
     private readonly mqttService: WrapperType<MqttService>,
     @Inject(forwardRef(() => UsersService))
     private readonly userService: WrapperType<UsersService>,
-    //@Inject(forwardRef(() => WebsocketsGateway))
-    //private readonly websocketsGateway: WrapperType<WebsocketsGateway>,
+    @Inject(forwardRef(() => WebsocketsGateway))
+    private readonly websocketsGateway: WrapperType<WebsocketsGateway>,
   ) {}
 
   /**
@@ -150,8 +151,8 @@ export class TaskService implements OnModuleInit {
       const payloadString = JSON.stringify(task.command);
 
       if (payloadString !== undefined) {
-        // TODO Publicar por websockets
-        //await this.websocketsGateway.sendMessageWs(payloadString);
+        // Publicar por websockets
+        await this.websocketsGateway.sendMessageWs(payloadString);
 
         // Mqtt
         this.mqttService.doPublish(mqttClient, topic, qos, payloadString);
