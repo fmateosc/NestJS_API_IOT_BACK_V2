@@ -60,6 +60,13 @@ $ nest g s modules/settings/services/settings --flat --no-spec
 $ nest g co modules/settings/controllers/settings --flat --no-spec
 ```
 
+## General Settings
+```bash
+$ & "$env:APPDATA\npm\nest.cmd" g mo modules/general-settings/general-settings --flat --no-spec
+$ & "$env:APPDATA\npm\nest.cmd" g s modules/general-settings/services/general-settings --flat --no-spec
+$ & "$env:APPDATA\npm\nest.cmd" g co modules/general-settings/controllers/general-settings --flat --no-spec
+```
+
 ## API Services providers HTTP API
 ```bash
 $ nest g mo modules/providers/httpProvider --flat --no-spec

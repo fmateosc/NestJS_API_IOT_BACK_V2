@@ -150,7 +150,20 @@ export class UsersService {
       await this.authService.createNewAclRule(savedUser);
     }
 
-    // TODO: Send verification email if not auto-verified
+    if (!isAutoVerified) {
+      this.mailService
+        .sendVerificationEmail(
+          savedUser.userEmail,
+          savedUser.userFullName || savedUser.username,
+          verificationToken,
+          baseUrl,
+        )
+        .catch((e) => {
+          this.logger.error(
+            `Failed to dispatch verification email to ${savedUser.userEmail}: ${e instanceof Error ? e.message : String(e)}`,
+          );
+        });
+    }
 
     const message = isAutoVerified
       ? `El usuario "${savedUser.username}" se ha creado satisfactoriamente.`
@@ -161,6 +174,41 @@ export class UsersService {
       message,
       user: savedUser,
     };
+  }
+
+  /**
+   * @description Valida el token de verificación enviado por correo y activa la cuenta del usuario.
+   * @param {string} token - Token criptográfico de un solo uso.
+   * @returns {Promise<boolean>} True si la verificación fue exitosa.
+   * @throws {HttpException} 400 Si el token falta, no existe o ya fue utilizado.
+   */
+  public async verifyEmailToken(token: string): Promise<boolean> {
+    if (!token || !token.trim()) {
+      throw new HttpException(
+        'Verification token is required.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    const user = await this.usersRepository
+      .createQueryBuilder('user')
+      .addSelect('user.verificationToken')
+      .where('user.verificationToken = :token', { token })
+      .getOne();
+
+    if (!user) {
+      throw new HttpException(
+        'Invalid or expired verification token.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    await this.usersRepository.update(user.id, {
+      isVerified: true,
+      verificationToken: null as any,
+    });
+
+    return true;
   }
 
   /**

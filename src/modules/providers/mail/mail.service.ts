@@ -10,19 +10,44 @@ export class MailService {
   constructor(private readonly settingsService: SettingsService) {}
 
   /**
-   * @description Crea internamente la configuración de Nodemailer tomando de fuente primaria
-   * los General Settings almacenados en la BDD del sistema. 
-   * Previene fallos al verificar la existencia del host SMTP.
-   * @returns {Promise<nodemailer.Transporter | null>} 
+   * @description Resuelve el remitente `From` usando `MAIL_FROM` o `smtpUser` (si es un correo válido),
+   * con respaldo en el subdominio verificado `mail.gammaautomations.es`.
    */
-  private async createTransporter() {
+  private resolveFromAddress(
+    smtpUser?: string,
+    displayName = 'Sistema IoT',
+  ): string {
+    const configuredFrom = process.env.MAIL_FROM?.trim();
+    if (configuredFrom) {
+      return configuredFrom.includes('<')
+        ? configuredFrom
+        : `"${displayName}" <${configuredFrom}>`;
+    }
+
+    if (smtpUser && smtpUser.includes('@')) {
+      return `"${displayName}" <${smtpUser}>`;
+    }
+
+    return `"${displayName}" <no-reply@mail.gammaautomations.es>`;
+  }
+
+  /**
+   * @description Crea internamente la configuración de Nodemailer tomando de fuente primaria
+   * los General Settings almacenados en la BDD del sistema.
+   * Previene fallos al verificar la existencia del host SMTP.
+   * @returns {Promise<{ transporter: nodemailer.Transporter; smtpUser?: string } | null>}
+   */
+  private async createTransporter(): Promise<{
+    transporter: nodemailer.Transporter;
+    smtpUser?: string;
+  } | null> {
     try {
       const settings = await this.settingsService.findGeneralSettings();
       if (!settings || !settings.smtpHost) {
         throw new Error('No valid SMTP settings found in database');
       }
 
-      return nodemailer.createTransport({
+      const transporter = nodemailer.createTransport({
         host: settings.smtpHost,
         port: Number(settings.smtpPort),
         secure: settings.smtpSecure,
@@ -31,6 +56,8 @@ export class MailService {
           pass: settings.smtpPassword,
         },
       });
+
+      return { transporter, smtpUser: settings.smtpUser };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
 
@@ -44,7 +71,7 @@ export class MailService {
    * Cuenta con capa Fail-Safe para evitar que caídas de SMTP afecten la experiencia del Signup.
    * @param {string} toEmail - Destinatario.
    * @param {string} fullName - Nombre del receptor (fallback al fragmento de correo local).
-   * @param {string} verificationToken - Token JWT a inyectar en la URL de callback.
+   * @param {string} verificationToken - Token de verificación a inyectar en la URL de callback.
    * @returns {Promise<void>}
    */
   public async sendVerificationEmail(
@@ -53,10 +80,10 @@ export class MailService {
     verificationToken: string,
     baseUrl?: string,
   ): Promise<void> {
-    const transporter = await this.createTransporter();
-    
+    const mailClient = await this.createTransporter();
+
     // Fail-Safe architecture: Si no hay settings o es nulo, no se detiene la ejecución HTTP de Register
-    if (!transporter) {
+    if (!mailClient) {
       this.logger.warn(
         `[Fail-Safe] Ignoring Email Verification to ${toEmail} due to missing SMTP Settings.`,
       );
@@ -64,17 +91,20 @@ export class MailService {
     }
 
     // Dynamic URL detection
-    const protocolAndHost = baseUrl || 'http://localhost:3011';
+    const protocolAndHost = (baseUrl || 'http://localhost:3000').replace(
+      /\/+$/,
+      '',
+    );
     const verificationUrl = `${protocolAndHost}/api/v1/users/verify-email?token=${verificationToken}`;
-    
+
     const htmlContent = authTemplates.verificationEmail(
       verificationUrl,
       fullName || toEmail.split('@')[0],
     );
 
     try {
-      await transporter.sendMail({
-        from: `"Sistema IoT" <no-reply@iothost.org>`,
+      await mailClient.transporter.sendMail({
+        from: this.resolveFromAddress(mailClient.smtpUser, 'Sistema IoT'),
         to: toEmail,
         subject: '💡 Verifica tu Cuenta - Action Required',
         html: htmlContent,
@@ -103,26 +133,29 @@ export class MailService {
     resetToken: string,
     baseUrl?: string,
   ): Promise<void> {
-    const transporter = await this.createTransporter();
-    
-    if (!transporter) {
+    const mailClient = await this.createTransporter();
+
+    if (!mailClient) {
       this.logger.warn(
         `[Fail-Safe] Ignoring Password Reset Email to ${toEmail} due to missing SMTP Settings.`,
       );
       return;
     }
 
-    const protocolAndHost = baseUrl || 'http://localhost:3011';
+    const protocolAndHost = (baseUrl || 'http://localhost:3000').replace(
+      /\/+$/,
+      '',
+    );
     const resetUrl = `${protocolAndHost}/api/v1/auth/reset-password?token=${resetToken}`;
-    
+
     const htmlContent = authTemplates.passwordResetEmail(
       resetUrl,
       fullName || toEmail.split('@')[0],
     );
 
     try {
-      await transporter.sendMail({
-        from: `"Sistema IoT" <no-reply@iothost.org>`,
+      await mailClient.transporter.sendMail({
+        from: this.resolveFromAddress(mailClient.smtpUser, 'Sistema IoT'),
         to: toEmail,
         subject: '🔒 Password Reset Request',
         html: htmlContent,
@@ -138,7 +171,7 @@ export class MailService {
 
   /**
    * @description Envía el OTP (código numérico) de segundo factor (2FA) al destinatario.
-   * Utiliza la plantilla interactiva de AuthTemplates inyectada dinámicamente. 
+   * Utiliza la plantilla interactiva de AuthTemplates inyectada dinámicamente.
    * @param {string} toEmail - Receptor.
    * @param {string} fullName - Nombre para personalización.
    * @param {string} code - PIN Secreto de validación.
@@ -149,18 +182,26 @@ export class MailService {
     fullName: string,
     code: string,
   ): Promise<void> {
-    const transporter = await this.createTransporter();
-    
-    if (!transporter) {
-      this.logger.warn(`[Fail-Safe] Ignoring 2FA Email to ${toEmail} due to missing SMTP Settings.`);
+    const mailClient = await this.createTransporter();
+
+    if (!mailClient) {
+      this.logger.warn(
+        `[Fail-Safe] Ignoring 2FA Email to ${toEmail} due to missing SMTP Settings.`,
+      );
       return;
     }
 
-    const htmlContent = authTemplates.twoFactorCodeEmail(code, fullName || toEmail.split('@')[0]);
+    const htmlContent = authTemplates.twoFactorCodeEmail(
+      code,
+      fullName || toEmail.split('@')[0],
+    );
 
     try {
-      await transporter.sendMail({
-        from: `"Sistema IoT Seguridad" <no-reply@iothost.org>`,
+      await mailClient.transporter.sendMail({
+        from: this.resolveFromAddress(
+          mailClient.smtpUser,
+          'Sistema IoT Seguridad',
+        ),
         to: toEmail,
         subject: '🔐 Tu código de seguridad - 2FA',
         html: htmlContent,
@@ -168,7 +209,7 @@ export class MailService {
       this.logger.log(`2FA email successfully sent to ${toEmail}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      
+
       this.logger.error(`Failed to send 2FA email to ${toEmail}: ${message}`);
     }
   }

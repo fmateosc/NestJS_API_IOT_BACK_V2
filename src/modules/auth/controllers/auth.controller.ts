@@ -157,17 +157,20 @@ export class AuthController {
     }
 
     const host = req.get('host');
-    const protocol = req.protocol;
+    const forwardedProto = req.headers['x-forwarded-proto'];
+    const protocol = Array.isArray(forwardedProto)
+      ? forwardedProto[0]
+      : forwardedProto || req.protocol;
 
-    // Smart URL Inference: If in production and host is local/missing, force api.iothost.org
+    // Smart URL Inference: If in production and host is local/missing or matches production domain
     let baseUrl = `${protocol}://${host}`;
     if (
       host &&
-      (host.includes('api.iothost.org') ||
+      (host.includes('api.iot.gammaautomations.es') ||
         (process.env.NODE_ENV === 'production' &&
           (host.includes('127.0.0.1') || host.includes('localhost'))))
     ) {
-      baseUrl = 'https://api.iot.gammaautomations.es/';
+      baseUrl = 'https://api.iot.gammaautomations.es';
     }
 
     await this.usersService.generatePasswordResetToken(email, baseUrl);

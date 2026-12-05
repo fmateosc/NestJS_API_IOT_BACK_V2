@@ -5,6 +5,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   ParseUUIDPipe,
   Post,
@@ -27,6 +28,7 @@ import { AccessLevelGuard } from '../../auth/guard/access-level.guard.js';
 import { AuthGuard } from '../../auth/guard/auth.guard.js';
 import { PublicAccess } from '../../auth/decorators/public.decorator.js';
 import { Access } from '../../auth/decorators/access.decorator.js';
+import { authTemplates } from '../../providers/mail/templates/auth.templates.js';
 
 @Controller('users')
 @UseGuards(AuthGuard, AccessLevelGuard)
@@ -46,17 +48,20 @@ export class UsersController {
     @Req() req: Request,
   ): Promise<{ status: boolean; message: string; user: UsersEntity }> {
     const host = req.get('host');
-    const protocol = req.protocol;
+    const forwardedProto = req.headers['x-forwarded-proto'];
+    const protocol = Array.isArray(forwardedProto)
+      ? forwardedProto[0]
+      : forwardedProto || req.protocol;
 
-    // Smart URL Inference: If in production and host is local/missing, force api.iothost.org
+    // Smart URL Inference: If in production and host is local/missing or matches production domain
     let baseUrl = `${protocol}://${host}`;
     if (
       host &&
-      (host.includes('api.iothost.org') ||
+      (host.includes('api.iot.gammaautomations.es') ||
         (process.env.NODE_ENV === 'production' &&
           (host.includes('127.0.0.1') || host.includes('localhost'))))
     ) {
-      baseUrl = 'https://api.iot.gammaautomations.es/';
+      baseUrl = 'https://api.iot.gammaautomations.es';
     }
 
     return await this.usersService.createNewUser(
@@ -183,5 +188,45 @@ export class UsersController {
     return { status: success };
   }
 
-  // TODO: verify-email
+  /**
+   * @description Endpoint GET Público apuntado por el enlace del correo de verificación de cuenta.
+   * Valida el token y devuelve una página HTML con acceso directo al Login del frontend.
+   * @param {string} token - Query Param Token criptográfico enviado al correo.
+   * @returns {Promise<string>} Vista HTML de confirmación o error.
+   */
+  @PublicAccess()
+  @Get('verify-email')
+  @Header('Content-Type', 'text/html')
+  public async verifyEmail(
+    @Query('token') token: string,
+  ): Promise<string> {
+    const frontUrl = (
+      process.env.FRONTEND_URL || 'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const loginUrl = `${frontUrl}/login`;
+
+    if (!token) {
+      return authTemplates.verificationResponse(
+        false,
+        'Verification token is required.',
+        loginUrl,
+      );
+    }
+
+    try {
+      await this.usersService.verifyEmailToken(token);
+      return authTemplates.verificationResponse(
+        true,
+        'Your email has been verified successfully. You can now sign in.',
+        loginUrl,
+      );
+    } catch (error: any) {
+      return authTemplates.verificationResponse(
+        false,
+        error?.message ||
+          'Invalid or expired verification link. Please contact support or register again.',
+        loginUrl,
+      );
+    }
+  }
 }
