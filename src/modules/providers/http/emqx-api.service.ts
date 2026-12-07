@@ -15,6 +15,7 @@ import {
   IEmqxBannedParams,
   IEmqxBannedResponseData,
 } from '../../../common/interfaces/emqx.interface.js';
+import type { WrapperType } from '../../../common/types/wrapper.type.js';
 
 @Injectable()
 export class EmqxApiService {
@@ -24,7 +25,7 @@ export class EmqxApiService {
   constructor(
     private readonly emqxHttpService: HttpService,
     @Inject(forwardRef(() => SettingsService))
-    private readonly settingsService: SettingsService,
+    private readonly settingsService: WrapperType<SettingsService>,
   ) {}
 
   /**

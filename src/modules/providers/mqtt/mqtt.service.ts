@@ -14,6 +14,7 @@ import { DeviceSettingsService } from '../../devices/services/device-settings.se
 import { ModuleRef } from '@nestjs/core';
 import { SettingsService } from '../../settings/services/settings.service.js';
 import { Observable, Subject } from 'rxjs';
+import type { WrapperType } from '../../../common/types/wrapper.type.js';
 
 /**
  * @description Proveedor Global de conectividad nativa MQTT (Protocolo IoT).
@@ -34,7 +35,7 @@ export class MqttService implements OnModuleDestroy, OnModuleInit {
 
   constructor(
     @Inject(forwardRef(() => SettingsService))
-    private readonly settingsService: SettingsService,
+    private readonly settingsService: WrapperType<SettingsService>,
     private readonly moduleRef: ModuleRef,
   ) {}
 
