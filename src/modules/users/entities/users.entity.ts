@@ -1,11 +1,12 @@
 // src/modules/users/entities/users.entity.ts
 
-import { Column, Entity, OneToMany } from 'typeorm';
+import * as typeorm from 'typeorm';
 import { BaseEntity } from '../../../config/base.entity.js';
 import { ACCESS_LEVEL, USER_ORIGIN } from '../../../constants/index.js';
 import { AclEntity } from '../../auth/entities/acl.entity.js';
 import { DevicesEntity } from '../../devices/entities/devices.entity.js';
 import { TaskEntity } from '../../schedules/task/entities/task.entity.js';
+import type { ProfileEntity } from '../../profiles/entities/profiles.entity.js';
 //import { AclEntity } from '../../auth/entities/acl.entity.js';
 //import { DevicesEntity } from '../../devices/entities/devices.entity.js';
 //import { TaskEntity } from '../../schedules/task/entities/task.entity.js';
@@ -20,24 +21,24 @@ import { TaskEntity } from '../../schedules/task/entities/task.entity.js';
  * @IMPORTANTE Eliminar las columnas que no son necesarias para una api que no sea para EMQX.
  */
 
-@Entity({ name: 'users' })
+@typeorm.Entity({ name: 'users' })
 export class UsersEntity extends BaseEntity {
   /** @Column {string} Nombre de Usuario único (Login Credential Principal). */
-  @Column('text', {
+  @typeorm.Column('text', {
     unique: true,
     nullable: false,
   })
   username: string;
 
   /** @Column {string} Hash Bcrypt Salteado. (Oculto en selectores por defecto por Seguridad). */
-  @Column('text', {
+  @typeorm.Column('text', {
     select: false,
     nullable: false,
   })
   password: string;
 
   /** @Column {ACCESS_LEVEL} Nivel de Acceso (Admin / Root). Root es SysAdmin Total. */
-  @Column({
+  @typeorm.Column({
     type: 'enum',
     enum: ACCESS_LEVEL,
     default: ACCESS_LEVEL.ADMIN, // 'ADMIN'
@@ -46,112 +47,116 @@ export class UsersEntity extends BaseEntity {
   userAccess: ACCESS_LEVEL;
 
   /** @Column {string} Nombre completo humano. */
-  @Column('text', {
+  @typeorm.Column('text', {
     nullable: true,
   })
   userFullName: string;
 
   /** @Column {string} Correo de validación y recuperación de clave. (Segundo factor de unicidad). */
-  @Column('text', {
+  @typeorm.Column('text', {
     unique: true,
     nullable: false,
   })
   userEmail: string;
 
   /** @Column {string} Salt criptográfico (Deprecado a favor del auto-salting de Bcrypt pero mantenido por compatibilidad EMQX). */
-  @Column('text', {
+  @typeorm.Column('text', {
     nullable: true,
     default: '',
   })
   salt: string;
 
   /** @Column {boolean} Flag EMQX Auth PostgreSQL: True = Total bypass de ACLs en MQTT. */
-  @Column('bool', {
+  @typeorm.Column('bool', {
     default: false,
   })
   isSuperuser: boolean;
 
   /** @Column {string} Hash volátil para sesiones (No activo actualmente en JWT nativo, uso futuro). */
-  @Column('text', {
+  @typeorm.Column('text', {
     nullable: true,
     select: false,
   })
   userToken: string;
 
   /** @Column {boolean} Bandera de Conectividad a la interfaz Web. */
-  @Column('bool', {
+  @typeorm.Column('bool', {
     default: false,
   })
   userLogin: boolean;
 
   /** @Column {boolean} Determina si el usuario pasó el desafío del correo electrónico. */
-  @Column('bool', {
+  @typeorm.Column('bool', {
     default: false,
   })
   isVerified: boolean;
 
   /** @Column {string} Token en crudo de Registro (Quemar tras un solo uso). Oculto. */
-  @Column('text', {
+  @typeorm.Column('text', {
     nullable: true,
     select: false,
   })
   verificationToken: string;
 
   /** @Column {string} Token seguro (Un solo uso) linkeado al botón "Reset Password" del email. Oculto. */
-  @Column('text', {
+  @typeorm.Column('text', {
     nullable: true,
     select: false,
   })
   resetPasswordToken: string;
 
   // new feature 2FA
-  @Column('bool', {
+  @typeorm.Column('bool', {
     default: false,
   })
   isTwoStepAuthEnabled: boolean;
 
-  @Column('text', {
+  @typeorm.Column('text', {
     nullable: true,
     select: false,
   })
   twoStepCode: string;
 
-  @Column('timestamp', {
+  @typeorm.Column('timestamp', {
     nullable: true,
     select: false,
   })
   twoStepExpires: Date;
 
-  @Column({
+  @typeorm.Column({
     type: 'timestamp',
     default: () => 'CURRENT_TIMESTAMP(6)',
   })
   userLastseen: Date;
 
-  @Column('bool', {
+  @typeorm.Column('bool', {
     default: true,
   })
   userStatus: boolean;
 
-  @Column('text', {
+  @typeorm.Column('text', {
     nullable: true,
     default: USER_ORIGIN.WEB,
   })
   userOrigin: string;
 
   // new update front
-  @Column({ type: 'varchar', length: 100, default: 'Atlantic/Canary' })
+  @typeorm.Column({ type: 'varchar', length: 100, default: 'Atlantic/Canary' })
   timezone: string;
 
   // acl
-  @OneToMany(() => AclEntity, (acl) => acl.createUserId)
+  @typeorm.OneToMany(() => AclEntity, (acl) => acl.createUserId)
   aclRules: AclEntity[];
 
   // devices
-  @OneToMany(() => DevicesEntity, (device) => device.createUserId)
+  @typeorm.OneToMany(() => DevicesEntity, (device) => device.createUserId)
   userDevices: DevicesEntity[];
 
   // task
-  @OneToMany(() => TaskEntity, (task) => task.createUserId)
+  @typeorm.OneToMany(() => TaskEntity, (task) => task.createUserId)
   userTask: TaskEntity[];
+
+  // profile
+  @typeorm.OneToOne('ProfileEntity', (profile: ProfileEntity) => profile.user)
+  profile: typeorm.Relation<ProfileEntity>;
 }

@@ -67,6 +67,13 @@ $ & "$env:APPDATA\npm\nest.cmd" g s modules/general-settings/services/general-se
 $ & "$env:APPDATA\npm\nest.cmd" g co modules/general-settings/controllers/general-settings --flat --no-spec
 ```
 
+## Profile
+```bash
+$ & "$env:APPDATA\npm\nest.cmd" g mo modules/profiles/profile --flat --no-spec
+$ & "$env:APPDATA\npm\nest.cmd" g s modules/profiles/services/profile --flat --no-spec
+$ & "$env:APPDATA\npm\nest.cmd" g co modules/profiles/controllers/profile --flat --no-spec
+```
+
 ## API Services providers HTTP API
 ```bash
 $ nest g mo modules/providers/httpProvider --flat --no-spec

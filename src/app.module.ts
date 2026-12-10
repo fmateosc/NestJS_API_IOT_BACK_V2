@@ -16,6 +16,7 @@ import { MessagesModule } from './modules/messages/messages.module.js';
 import { MailProviderModule } from './modules/providers/mail/mail.module.js';
 import { TaskModule } from './modules/schedules/task/task.module.js';
 import { GeneralSettingsModule } from './modules/general-settings/general-settings.module.js';
+import { ProfileModule } from './modules/profiles/profile.module.js';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { GeneralSettingsModule } from './modules/general-settings/general-settin
     MailProviderModule,
     TaskModule,
     GeneralSettingsModule,
+    ProfileModule,
   ],
   controllers: [],
   providers: [
