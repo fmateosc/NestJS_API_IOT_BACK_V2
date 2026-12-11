@@ -208,7 +208,7 @@ export class UsersController {
     if (!token) {
       return authTemplates.verificationResponse(
         false,
-        'Verification token is required.',
+        'El token de verificación es obligatorio.',
         loginUrl,
       );
     }
@@ -217,14 +217,14 @@ export class UsersController {
       await this.usersService.verifyEmailToken(token);
       return authTemplates.verificationResponse(
         true,
-        'Your email has been verified successfully. You can now sign in.',
+        'Tu correo electrónico se ha verificado correctamente. Ya puedes iniciar sesión.',
         loginUrl,
       );
     } catch (error: any) {
       return authTemplates.verificationResponse(
         false,
         error?.message ||
-          'Invalid or expired verification link. Please contact support or register again.',
+          'El enlace de verificación no es válido o ha expirado. Contacta con soporte o regístrate de nuevo.',
         loginUrl,
       );
     }

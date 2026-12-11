@@ -185,7 +185,7 @@ export class UsersService {
   public async verifyEmailToken(token: string): Promise<boolean> {
     if (!token || !token.trim()) {
       throw new HttpException(
-        'Verification token is required.',
+        'El token de verificación es obligatorio.',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -198,7 +198,7 @@ export class UsersService {
 
     if (!user) {
       throw new HttpException(
-        'Invalid or expired verification token.',
+        'El token de verificación no es válido o ha expirado.',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -637,7 +637,7 @@ export class UsersService {
 
     if (!user) {
       throw new HttpException(
-        'Invalid or expired reset token',
+        'El token de restablecimiento no es válido o ha expirado.',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -645,7 +645,7 @@ export class UsersService {
     const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$/;
     if (!regex.test(newPassword)) {
       throw new HttpException(
-        'Password does not meet security constraints (at least 8 chars, 1 upper, 1 lower, 1 number, 1 special)',
+        'La contraseña no cumple los requisitos de seguridad (mínimo 8 caracteres, 1 mayúscula, 1 minúscula, 1 número y 1 carácter especial).',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -678,7 +678,7 @@ export class UsersService {
 
     if (!user) {
       throw new HttpException(
-        'Reset link is invalid or has already been used.',
+        'El enlace de restablecimiento no es válido o ya fue utilizado.',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -692,7 +692,7 @@ export class UsersService {
     });
 
     return {
-      userName: user.userFullName || 'User Account',
+      userName: user.userFullName || 'Cuenta de usuario',
       newToken: newToken,
     };
   }

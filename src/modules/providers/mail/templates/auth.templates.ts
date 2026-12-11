@@ -1,8 +1,9 @@
 export const authTemplates = {
   verificationEmail: (url: string, name: string): string => `
   <!DOCTYPE html>
-  <html>
+  <html lang="es">
   <head>
+    <meta charset="UTF-8">
     <style>
       body {
         font-family: 'Helvetica Neue', Arial, sans-serif;
@@ -51,19 +52,19 @@ export const authTemplates = {
   <body>
     <div class="email-container">
       <div class="email-header">
-        <h2>Welcome to the System</h2>
+        <h2>Bienvenido al Sistema</h2>
       </div>
       <div class="email-body">
-        <p>Hello <strong>${name}</strong>,</p>
-        <p>Thank you for registering on our platform. To ensure account security and protect against SPAM, we need you to confirm your email address.</p>
-        <p>Please click the button below to verify your account:</p>
+        <p>Hola <strong>${name}</strong>,</p>
+        <p>Gracias por registrarte en nuestra plataforma. Para garantizar la seguridad de tu cuenta y protegerla contra SPAM, necesitamos que confirmes tu dirección de correo electrónico.</p>
+        <p>Por favor, haz clic en el siguiente botón para verificar tu cuenta:</p>
         <div style="text-align: center;">
-          <a href="${url}" class="btn">Verify My Account</a>
+          <a href="${url}" class="btn">Verificar mi cuenta</a>
         </div>
-        <p style="margin-top: 30px; font-size: 13px; color: #666;">If you didn't create this account, you can safely ignore this email.</p>
+        <p style="margin-top: 30px; font-size: 13px; color: #666;">Si no creaste esta cuenta, puedes ignorar este correo de forma segura.</p>
       </div>
       <div class="email-footer">
-        &copy; ${new Date().getFullYear()} IoT System. All rights reserved.
+        &copy; ${new Date().getFullYear()} Sistema IoT. Todos los derechos reservados.
       </div>
     </div>
   </body>
@@ -71,11 +72,11 @@ export const authTemplates = {
   `,
   verificationResponse: (success: boolean, message: string, loginUrl: string): string => `
   <!DOCTYPE html>
-  <html lang="en">
+  <html lang="es">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Email Verification</title>
+    <title>Verificación de correo</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
       body {
@@ -138,17 +139,18 @@ export const authTemplates = {
       <div class="icon ${success ? 'success-icon' : 'error-icon'}">
         ${success ? '&#10004;' : '&#10006;'}
       </div>
-      <h2>${success ? 'Verification Successful' : 'Verification Failed'}</h2>
+      <h2>${success ? 'Verificación exitosa' : 'Error de verificación'}</h2>
       <p>${message}</p>
-      <a href="${loginUrl}" class="btn">Go to Login</a>
+      <a href="${loginUrl}" class="btn">Ir al inicio de sesión</a>
     </div>
   </body>
   </html>
   `,
   passwordResetEmail: (url: string, name: string): string => `
   <!DOCTYPE html>
-  <html>
+  <html lang="es">
   <head>
+    <meta charset="UTF-8">
     <style>
       body {
         font-family: 'Helvetica Neue', Arial, sans-serif;
@@ -197,19 +199,19 @@ export const authTemplates = {
   <body>
     <div class="email-container">
       <div class="email-header">
-        <h2>Password Reset Request</h2>
+        <h2>Solicitud de restablecimiento de contraseña</h2>
       </div>
       <div class="email-body">
-        <p>Hello <strong>${name}</strong>,</p>
-        <p>We received a request to reset your password. If you didn't make this request, you can safely ignore this email.</p>
-        <p>To reset your password, click the button below:</p>
+        <p>Hola <strong>${name}</strong>,</p>
+        <p>Hemos recibido una solicitud para restablecer tu contraseña. Si no realizaste esta solicitud, puedes ignorar este correo de forma segura.</p>
+        <p>Para restablecer tu contraseña, haz clic en el siguiente botón:</p>
         <div style="text-align: center;">
-          <a href="${url}" class="btn">Reset My Password</a>
+          <a href="${url}" class="btn">Restablecer mi contraseña</a>
         </div>
-        <p style="margin-top: 30px; font-size: 13px; color: #666;">This link will expire soon for security reasons.</p>
+        <p style="margin-top: 30px; font-size: 13px; color: #666;">Este enlace expirará pronto por motivos de seguridad.</p>
       </div>
       <div class="email-footer">
-        &copy; ${new Date().getFullYear()} IoT System. All rights reserved.
+        &copy; ${new Date().getFullYear()} Sistema IoT. Todos los derechos reservados.
       </div>
     </div>
   </body>
@@ -217,11 +219,11 @@ export const authTemplates = {
   `,
   passwordResetForm: (token: string, user: string): string => `
   <!DOCTYPE html>
-  <html lang="en">
+  <html lang="es">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reset Your Password</title>
+    <title>Restablecer contraseña</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
       body {
@@ -341,35 +343,35 @@ export const authTemplates = {
   </head>
   <body>
     <div class="card">
-      <h2>Create New Password</h2>
-      <p>Resetting password for <strong>${user}</strong></p>
+      <h2>Crear nueva contraseña</h2>
+      <p>Restableciendo la contraseña para <strong>${user}</strong></p>
       
       <form id="resetForm" action="./reset-password" method="POST">
         <input type="hidden" name="token" value="${token}">
         
         <div class="form-group">
-          <label for="newPassword">New Password</label>
+          <label for="newPassword">Nueva contraseña</label>
           <div class="input-container">
-            <input type="password" id="newPassword" name="newPassword" required placeholder="Enter new password">
+            <input type="password" id="newPassword" name="newPassword" required placeholder="Introduce la nueva contraseña">
             <span class="toggle-password" onclick="toggleVisibility('newPassword')">
               <svg id="eye-newPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             </span>
           </div>
-          <div id="passwordError" class="error-msg">Password must contain at least 8 characters, one uppercase, one lowercase, one number, and one special character.</div>
+          <div id="passwordError" class="error-msg">La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un carácter especial.</div>
         </div>
         
         <div class="form-group">
-          <label for="confirmPassword">Confirm Password</label>
+          <label for="confirmPassword">Confirmar contraseña</label>
           <div class="input-container">
-            <input type="password" id="confirmPassword" name="confirmPassword" required placeholder="Confirm new password">
+            <input type="password" id="confirmPassword" name="confirmPassword" required placeholder="Confirma la nueva contraseña">
             <span class="toggle-password" onclick="toggleVisibility('confirmPassword')">
               <svg id="eye-confirmPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             </span>
           </div>
-          <div id="matchError" class="error-msg">Passwords do not match.</div>
+          <div id="matchError" class="error-msg">Las contraseñas no coinciden.</div>
         </div>
         
-        <button type="submit" id="submitBtn" class="btn">Reset Password</button>
+        <button type="submit" id="submitBtn" class="btn">Restablecer contraseña</button>
       </form>
     </div>
 
@@ -439,11 +441,11 @@ export const authTemplates = {
   `,
   passwordResetResponse: (success: boolean, message: string, loginUrl: string): string => `
   <!DOCTYPE html>
-  <html lang="en">
+  <html lang="es">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Password Reset</title>
+    <title>Restablecimiento de contraseña</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
       body {
@@ -506,9 +508,9 @@ export const authTemplates = {
       <div class="icon ${success ? 'success-icon' : 'error-icon'}">
         ${success ? '&#10004;' : '&#10006;'}
       </div>
-      <h2>${success ? 'Password Reset Successful' : 'Password Reset Failed'}</h2>
+      <h2>${success ? 'Contraseña restablecida' : 'Error al restablecer la contraseña'}</h2>
       <p>${message}</p>
-      <a href="${loginUrl}" class="btn">Go to Login</a>
+      <a href="${loginUrl}" class="btn">Ir al inicio de sesión</a>
     </div>
   </body>
   </html>
@@ -521,8 +523,9 @@ export const authTemplates = {
    */
   twoFactorCodeEmail: (code: string, user: string) => `
   <!DOCTYPE html>
-  <html>
+  <html lang="es">
   <head>
+    <meta charset="UTF-8">
     <style>
       body {
         font-family: 'Helvetica Neue', Arial, sans-serif;
@@ -574,17 +577,17 @@ export const authTemplates = {
   <body>
     <div class="email-container">
       <div class="email-header">
-        <h2 style="margin: 0;">Security Verification</h2>
+        <h2 style="margin: 0;">Verificación de seguridad</h2>
       </div>
       <div class="email-body">
-        <p>Hello <strong>${user}</strong>,</p>
-        <p>Your account is protected by Two-Step Verification. Please use the following code to complete your login:</p>
+        <p>Hola <strong>${user}</strong>,</p>
+        <p>Tu cuenta está protegida con verificación en dos pasos. Utiliza el siguiente código para completar tu inicio de sesión:</p>
         <div class="code-display">${code}</div>
-        <p style="margin-top: 20px; font-size: 14px;">This code is valid for <strong>15 minutes</strong>.</p>
-        <p style="margin-top: 30px; font-size: 13px; color: #666;">If you did not attempt to login, please secure your account immediately.</p>
+        <p style="margin-top: 20px; font-size: 14px;">Este código es válido durante <strong>15 minutos</strong>.</p>
+        <p style="margin-top: 30px; font-size: 13px; color: #666;">Si no intentaste iniciar sesión, protege tu cuenta de inmediato.</p>
       </div>
       <div class="email-footer">
-        &copy; ${new Date().getFullYear()} Irrigation System. All rights reserved.
+        &copy; ${new Date().getFullYear()} Sistema IoT. Todos los derechos reservados.
       </div>
     </div>
   </body>

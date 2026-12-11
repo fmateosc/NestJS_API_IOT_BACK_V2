@@ -106,7 +106,7 @@ export class MailService {
       await mailClient.transporter.sendMail({
         from: this.resolveFromAddress(mailClient.smtpUser, 'Sistema IoT'),
         to: toEmail,
-        subject: '💡 Verifica tu Cuenta - Action Required',
+        subject: '💡 Verifica tu cuenta - Acción requerida',
         html: htmlContent,
       });
       this.logger.log(`Verification email successfully sent to ${toEmail}`);
@@ -157,7 +157,7 @@ export class MailService {
       await mailClient.transporter.sendMail({
         from: this.resolveFromAddress(mailClient.smtpUser, 'Sistema IoT'),
         to: toEmail,
-        subject: '🔒 Password Reset Request',
+        subject: '🔒 Solicitud de restablecimiento de contraseña',
         html: htmlContent,
       });
       this.logger.log(`Password reset email successfully sent to ${toEmail}`);

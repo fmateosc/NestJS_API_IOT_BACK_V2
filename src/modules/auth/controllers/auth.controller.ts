@@ -213,7 +213,7 @@ export class AuthController {
     if (!token) {
       return authTemplates.passwordResetResponse(
         false,
-        'Security Token is required',
+        'El token de seguridad es obligatorio.',
         loginUrl,
       );
     }
@@ -225,7 +225,7 @@ export class AuthController {
     } catch (error: any) {
       return authTemplates.passwordResetResponse(
         false,
-        'Reset link is invalid, has expired, or has already been opened.',
+        'El enlace de restablecimiento no es válido, ha expirado o ya fue abierto.',
         loginUrl,
       );
     }
@@ -265,13 +265,13 @@ export class AuthController {
       await this.usersService.resetPasswordWithToken(token, newPassword);
       return authTemplates.passwordResetResponse(
         true,
-        'Your password has been successfully reset. You can now login.',
+        'Tu contraseña se ha restablecido correctamente. Ya puedes iniciar sesión.',
         loginUrl,
       );
     } catch (error: any) {
       return authTemplates.passwordResetResponse(
         false,
-        error.message || 'Password reset failed. Validation Error.',
+        error.message || 'No se pudo restablecer la contraseña. Error de validación.',
         loginUrl,
       );
     }
