@@ -3,6 +3,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EmqxApiService } from '../../providers/http/emqx-api.service.js';
 import type {
+  IEmqxBannedParams,
   IEmqxClient,
   IEmqxMetricsMap,
   IEmqxMonitorCurrent,
@@ -131,6 +132,90 @@ export class EmqxService {
       monitor,
       stats,
       metrics,
+    };
+  }
+
+  /**
+   * @description Lista los tópicos activos en el clúster EMQX.
+   */
+  public async getTopics() {
+    const response = await this.emqxApiService.emqxApiGetTopicList();
+    return {
+      status: true,
+      message: 'Topics found',
+      topics: response?.data ?? response ?? [],
+      meta: response?.meta ?? null,
+    };
+  }
+
+  /**
+   * @description Lista los Data Bridges / Webhooks configurados en EMQX y su estado.
+   */
+  public async getBridges() {
+    const bridges = await this.emqxApiService.emqxApiGetBridges();
+    return {
+      status: true,
+      message: 'Bridges found',
+      bridges: Array.isArray(bridges) ? bridges : [],
+    };
+  }
+
+  /**
+   * @description Obtiene las suscripciones de un cliente MQTT concreto.
+   */
+  public async getClientSubscriptions(clientId: string) {
+    const subscriptions =
+      await this.emqxApiService.emqxApiGetClientSubscriptions(clientId);
+    return {
+      status: true,
+      message: 'Client subscriptions found',
+      subscriptions: Array.isArray(subscriptions) ? subscriptions : [],
+    };
+  }
+
+  /**
+   * @description Expulsa (desconecta) un cliente MQTT del broker EMQX.
+   */
+  public async kickClient(clientId: string) {
+    await this.emqxApiService.emqxApiKickClient(clientId);
+    return {
+      status: true,
+      message: `Client ${clientId} disconnected`,
+    };
+  }
+
+  /**
+   * @description Lista los clientes/usuarios/IPs baneados en EMQX.
+   */
+  public async getBannedList() {
+    const response = await this.emqxApiService.emqxApiGetBannedList();
+    return {
+      status: true,
+      message: 'Banned list retrieved',
+      banned: response?.data ?? [],
+      meta: response?.meta ?? null,
+    };
+  }
+
+  /**
+   * @description Añade un baneo en EMQX.
+   */
+  public async addBanned(params: IEmqxBannedParams) {
+    await this.emqxApiService.emqxApiPostAddBanned(params);
+    return {
+      status: true,
+      message: `Banned ${params.as}: ${params.who}`,
+    };
+  }
+
+  /**
+   * @description Elimina un baneo en EMQX.
+   */
+  public async removeBanned(as: IEmqxBannedParams['as'], who: string) {
+    await this.emqxApiService.emqxApiDeleteBanned({ as, who });
+    return {
+      status: true,
+      message: `Unbanned ${as}: ${who}`,
     };
   }
 }

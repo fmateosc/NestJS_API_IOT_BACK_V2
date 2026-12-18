@@ -232,6 +232,34 @@ export class EmqxApiService {
   }
 
   /**
+   * @description Lista los Data Bridges / Webhooks configurados en EMQX (GET /api/v5/bridges).
+   */
+  public async emqxApiGetBridges(): Promise<any[]> {
+    const url = await this.buildEmqxUrl('/api/v5/bridges');
+    return this.requestWithConfig<any[]>('get', url);
+  }
+
+  /**
+   * @description Obtiene las suscripciones activas de un cliente MQTT (GET /api/v5/clients/:clientid/subscriptions).
+   */
+  public async emqxApiGetClientSubscriptions(clientId: string): Promise<any[]> {
+    const url = await this.buildEmqxUrl(
+      `/api/v5/clients/${encodeURIComponent(clientId)}/subscriptions`,
+    );
+    return this.requestWithConfig<any[]>('get', url);
+  }
+
+  /**
+   * @description Desconecta/expulsa un cliente MQTT del broker EMQX (DELETE /api/v5/clients/:clientid).
+   */
+  public async emqxApiKickClient(clientId: string): Promise<any> {
+    const url = await this.buildEmqxUrl(
+      `/api/v5/clients/${encodeURIComponent(clientId)}`,
+    );
+    return this.requestWithConfig('delete', url);
+  }
+
+  /**
    * @description Crea un Event-WebHook (`Data Bridge`) dinámico en EMQX.
    * Enruta automáticamente los flujos asíncronos MQTT propios de los Dispositivos del Usuario
    * como POST HTTP Request JSON hacia nuestra API (`/api/v1/messages/register`).
