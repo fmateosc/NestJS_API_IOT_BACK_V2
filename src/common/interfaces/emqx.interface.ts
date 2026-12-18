@@ -32,3 +32,38 @@ export interface IEmqxBannedParams {
   at?: number | string;
   until?: number | string;
 }
+
+/**
+ * @description Cliente MQTT conectado al clúster EMQX (GET /api/v5/clients).
+ * Solo se tipan los campos consumidos por la vista; EMQX devuelve muchos más.
+ */
+export interface IEmqxClient {
+  clientid: string;
+  username: string;
+  connected: boolean;
+  connected_at?: string;
+  disconnected_at?: string;
+  ip_address?: string;
+  port?: number;
+  proto_name?: string;
+  proto_ver?: number;
+  keepalive?: number;
+  subscriptions_cnt?: number;
+  recv_msg?: number;
+  send_msg?: number;
+  node?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * @description Respuesta paginada del API Listar Clientes de EMQX.
+ */
+export interface IEmqxClientsResponse {
+  data: IEmqxClient[];
+  meta: {
+    count: number;
+    limit: number;
+    page: number;
+    hasnext: boolean;
+  };
+}

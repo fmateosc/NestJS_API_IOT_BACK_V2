@@ -14,6 +14,7 @@ import { firstValueFrom, catchError } from 'rxjs';
 import {
   IEmqxBannedParams,
   IEmqxBannedResponseData,
+  IEmqxClientsResponse,
 } from '../../../common/interfaces/emqx.interface.js';
 import type { WrapperType } from '../../../common/types/wrapper.type.js';
 
@@ -156,6 +157,19 @@ export class EmqxApiService {
    */
   public emqxApiGetTopicList(): Promise<any> {
     const url = `http://${this.dataSettings?.emqxAppHost}:${this.dataSettings?.emqxAppPort}/api/v5/topics`;
+
+    return this.requestWithConfig('get', url);
+  }
+
+  /**
+   * @description Lista los clientes MQTT actualmente conectados al clúster EMQX
+   * (GET /api/v5/clients). Se pide un límite alto para traer el universo completo
+   * en una sola página (la vista de Clientes EMQX no pagina).
+   * @param {number} [limit=10000] - Tamaño de página solicitado a EMQX.
+   * @returns {Promise<IEmqxClientsResponse>} data + meta paginada.
+   */
+  public emqxApiGetClients(limit = 10000): Promise<IEmqxClientsResponse> {
+    const url = `http://${this.dataSettings?.emqxAppHost}:${this.dataSettings?.emqxAppPort}/api/v5/clients?limit=${limit}`;
 
     return this.requestWithConfig('get', url);
   }
