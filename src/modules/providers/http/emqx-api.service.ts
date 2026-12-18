@@ -15,6 +15,10 @@ import {
   IEmqxBannedParams,
   IEmqxBannedResponseData,
   IEmqxClientsResponse,
+  IEmqxMetricsMap,
+  IEmqxMonitorCurrent,
+  IEmqxNode,
+  IEmqxStatsMap,
 } from '../../../common/interfaces/emqx.interface.js';
 import type { WrapperType } from '../../../common/types/wrapper.type.js';
 
@@ -172,6 +176,59 @@ export class EmqxApiService {
     const url = `http://${this.dataSettings?.emqxAppHost}:${this.dataSettings?.emqxAppPort}/api/v5/clients?limit=${limit}`;
 
     return this.requestWithConfig('get', url);
+  }
+
+  private async buildEmqxUrl(path: string): Promise<string> {
+    const initialized = await this.ensureSettingsInitialized();
+    if (!initialized || !this.dataSettings) {
+      throw new HttpException(
+        'EMQX API Configuration missing in General Settings',
+        HttpStatus.FAILED_DEPENDENCY,
+      );
+    }
+    return `http://${this.dataSettings.emqxAppHost}:${this.dataSettings.emqxAppPort}${path}`;
+  }
+
+  /**
+   * @description Obtiene la salud de los nodos del clúster EMQX (GET /api/v5/nodes).
+   */
+  public async emqxApiGetNodes(): Promise<IEmqxNode[]> {
+    const url = await this.buildEmqxUrl('/api/v5/nodes');
+    return this.requestWithConfig<IEmqxNode[]>('get', url);
+  }
+
+  /**
+   * @description Obtiene las tasas actuales de tráfico del monitor EMQX (GET /api/v5/monitor_current).
+   */
+  public async emqxApiGetMonitorCurrent(): Promise<
+    IEmqxMonitorCurrent | IEmqxMonitorCurrent[]
+  > {
+    const url = await this.buildEmqxUrl('/api/v5/monitor_current');
+    return this.requestWithConfig<IEmqxMonitorCurrent | IEmqxMonitorCurrent[]>(
+      'get',
+      url,
+    );
+  }
+
+  /**
+   * @description Obtiene las estadísticas agregadas de conexiones/sesiones/tópicos (GET /api/v5/stats).
+   */
+  public async emqxApiGetStats(): Promise<IEmqxStatsMap | IEmqxStatsMap[]> {
+    const url = await this.buildEmqxUrl('/api/v5/stats');
+    return this.requestWithConfig<IEmqxStatsMap | IEmqxStatsMap[]>('get', url);
+  }
+
+  /**
+   * @description Obtiene los contadores globales de mensajes y bytes (GET /api/v5/metrics).
+   */
+  public async emqxApiGetMetrics(): Promise<
+    IEmqxMetricsMap | IEmqxMetricsMap[]
+  > {
+    const url = await this.buildEmqxUrl('/api/v5/metrics');
+    return this.requestWithConfig<IEmqxMetricsMap | IEmqxMetricsMap[]>(
+      'get',
+      url,
+    );
   }
 
   /**

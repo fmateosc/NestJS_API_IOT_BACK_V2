@@ -67,3 +67,51 @@ export interface IEmqxClientsResponse {
     hasnext: boolean;
   };
 }
+
+/**
+ * @description Información de salud de un nodo del clúster EMQX (GET /api/v5/nodes).
+ */
+export interface IEmqxNode {
+  node: string;
+  node_status?: string;
+  version?: string;
+  otp_release?: string;
+  uptime?: number;
+  memory_total?: number | string;
+  memory_used?: number | string;
+  load1?: string | number;
+  load5?: string | number;
+  load15?: string | number;
+  connections?: number;
+  live_connections?: number;
+  max_fds?: number;
+  process_available?: number;
+  process_used?: number;
+  [key: string]: unknown;
+}
+
+/**
+ * @description Tasas actuales del monitor EMQX (GET /api/v5/monitor_current).
+ */
+export interface IEmqxMonitorCurrent {
+  node?: string;
+  received_msg_rate?: number;
+  sent_msg_rate?: number;
+  dropped_msg_rate?: number;
+  connections?: number;
+  live_connections?: number;
+  topics?: number;
+  subscriptions?: number;
+  retained_msg_count?: number;
+  [key: string]: unknown;
+}
+
+/**
+ * @description Estadísticas agregadas del clúster/nodo EMQX (GET /api/v5/stats).
+ */
+export type IEmqxStatsMap = Record<string, number>;
+
+/**
+ * @description Contadores globales de tráfico y paquetes EMQX (GET /api/v5/metrics).
+ */
+export type IEmqxMetricsMap = Record<string, number>;

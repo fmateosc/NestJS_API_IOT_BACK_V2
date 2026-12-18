@@ -6,6 +6,7 @@ import { AuthGuard } from '../../auth/guard/auth.guard.js';
 import { Access } from '../../auth/decorators/access.decorator.js';
 import {
   EmqxService,
+  GetEmqxBrokerMetricsResponse,
   GetEmqxClientsResponse,
 } from '../services/emqx.service.js';
 
@@ -24,5 +25,16 @@ export class EmqxController {
   @Get('clients')
   public async getClients(): Promise<GetEmqxClientsResponse> {
     return await this.emqxService.getClients();
+  }
+
+  /**
+   * @description Endpoint GET protegido (solo ROOT) que devuelve métricas
+   * globales, tasas en tiempo real y salud del nodo del broker EMQX.
+   * @returns {Promise<GetEmqxBrokerMetricsResponse>}
+   */
+  @Access('ROOT')
+  @Get('metrics')
+  public async getMetrics(): Promise<GetEmqxBrokerMetricsResponse> {
+    return await this.emqxService.getBrokerMetrics();
   }
 }
