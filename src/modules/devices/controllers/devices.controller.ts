@@ -7,8 +7,10 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
+import { PaginationDto } from '../../../common/dtos/pagination.dto.js';
 import { AccessLevelGuard } from '../../auth/guard/access-level.guard.js';
 import { AuthGuard } from '../../auth/guard/auth.guard.js';
 import { DevicesService } from '../services/devices.service.js';
@@ -37,6 +39,15 @@ export class DevicesController {
     @GetUserInfo() userInfo: IUserInfo,
   ) {
     return await this.deviceService.createNewDevice(newDeviceData, userInfo);
+  }
+
+  @Access('ADMIN')
+  @Get('all')
+  public async findAllDevices(
+    @Query() paginationDto: PaginationDto,
+    @GetUserInfo() userInfo: IUserInfo,
+  ) {
+    return await this.deviceService.findAllDevices(paginationDto, userInfo);
   }
 
   /**

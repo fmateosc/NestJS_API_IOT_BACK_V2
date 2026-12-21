@@ -1,6 +1,8 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { DevicesService } from './services/devices.service.js';
+import { DeviceSettingsService } from './services/device-settings.service.js';
 import { DevicesController } from './controllers/devices.controller.js';
+import { DeviceSettingsController } from './controllers/device-settings.controller.js';
 import { UsersModule } from '../users/users.module.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DeviceSettingsEntity } from './entities/device-settings.entity.js';
@@ -14,8 +16,8 @@ import { MqttProviderModule } from '../providers/mqtt-provider.module.js';
     //forwardRef(() => WebsocketsProviderModule),
     TypeOrmModule.forFeature([DevicesEntity, DeviceSettingsEntity]),
   ],
-  providers: [DevicesService, DevicesService],
-  controllers: [DevicesController],
-  exports: [DevicesService, DevicesService],
+  providers: [DevicesService, DeviceSettingsService],
+  controllers: [DevicesController, DeviceSettingsController],
+  exports: [DevicesService, DeviceSettingsService],
 })
 export class DevicesModule {}

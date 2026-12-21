@@ -261,6 +261,24 @@ export class DeviceSettingsService {
     return this.sendAction(deviceId, 'request_settings');
   }
 
+  /**
+   * @description Envía comando de reinicio remoto al ESP32 vía MQTT.
+   */
+  public async restartDevice(
+    deviceId: string,
+  ): Promise<{ status: boolean; message: string }> {
+    return this.sendAction(deviceId, 'restart');
+  }
+
+  /**
+   * @description Envía comando de restauración de fábrica al ESP32 vía MQTT.
+   */
+  public async restoreDevice(
+    deviceId: string,
+  ): Promise<{ status: boolean; message: string }> {
+    return this.sendAction(deviceId, 'restore');
+  }
+
   // ─────────────────────────────────────────────────
   //  UTILIDADES PRIVADAS
   // ─────────────────────────────────────────────────
