@@ -15,6 +15,8 @@ import { ModuleRef } from '@nestjs/core';
 import { SettingsService } from '../../settings/services/settings.service.js';
 import { Observable, Subject } from 'rxjs';
 import type { WrapperType } from '../../../common/types/wrapper.type.js';
+import { LogsService } from '../../logs/services/logs.service.js';
+import { LOG_LEVEL } from '../../../constants/logs.js';
 
 /**
  * @description Proveedor Global de conectividad nativa MQTT (Protocolo IoT).
@@ -37,6 +39,7 @@ export class MqttService implements OnModuleDestroy, OnModuleInit {
     @Inject(forwardRef(() => SettingsService))
     private readonly settingsService: WrapperType<SettingsService>,
     private readonly moduleRef: ModuleRef,
+    private readonly logsService: LogsService,
   ) {}
 
   /**
@@ -106,6 +109,12 @@ export class MqttService implements OnModuleDestroy, OnModuleInit {
         this.logger.error(
           `Failed to load general settings: ${message}. Retrying in 60 seconds...`,
         );
+        void this.logsService.safeCreate({
+          level: LOG_LEVEL.ERROR,
+          source: 'mqtt',
+          action: 'mqtt.settings.error',
+          message: `Error al cargar configuración MQTT: ${message}`,
+        });
       }
     };
 
@@ -171,16 +180,46 @@ export class MqttService implements OnModuleDestroy, OnModuleInit {
       this.logger.log(
         `MQTT Client Connected: userId="${userId}" (Subscribed to: ${userId === 'emqx' ? '/+ /#' : `/${username}/#`})`,
       );
+      void this.logsService.safeCreate({
+        level: LOG_LEVEL.INFO,
+        source: 'mqtt',
+        action: 'mqtt.client.connected',
+        message: `Cliente MQTT conectado (${userId === 'emqx' ? 'sistema' : userId})`,
+        userId: userId === 'emqx' ? null : userId,
+        username: username ?? null,
+        metadata: {
+          clientId: `CoreApi_${userId}`,
+          brokerUrl: this.brokerUrl,
+        },
+      });
     });
 
     mqttClient.on('error', (err) => {
       this.logger.error(
         `MQTT Client Error: userId="${userId}", error="${err.message}"`,
       );
+      void this.logsService.safeCreate({
+        level: LOG_LEVEL.ERROR,
+        source: 'mqtt',
+        action: 'mqtt.client.error',
+        message: `Error en cliente MQTT (${userId}): ${err.message}`,
+        userId: userId === 'emqx' ? null : userId,
+        username: username ?? null,
+        metadata: { clientId: `CoreApi_${userId}` },
+      });
     });
 
     mqttClient.on('offline', () => {
       this.logger.warn(`MQTT Client Offline: userId="${userId}"`);
+      void this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'mqtt',
+        action: 'mqtt.client.offline',
+        message: `Cliente MQTT sin conexión (${userId === 'emqx' ? 'sistema' : userId})`,
+        userId: userId === 'emqx' ? null : userId,
+        username: username ?? null,
+        metadata: { clientId: `CoreApi_${userId}` },
+      });
     });
 
     const subject = new Subject<mqtt.Packet>();
@@ -229,6 +268,13 @@ export class MqttService implements OnModuleDestroy, OnModuleInit {
 
     this.mqttClients.delete(userId);
     this.logger.log(`User "${userId}" disconnected from MQTT.`);
+    void this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'mqtt',
+      action: 'mqtt.client.disconnected',
+      message: `Cliente MQTT desconectado (${userId === 'emqx' ? 'sistema' : userId})`,
+      userId: userId === 'emqx' ? null : userId,
+    });
   }
 
   /**
@@ -252,6 +298,13 @@ export class MqttService implements OnModuleDestroy, OnModuleInit {
             this.logger.error(
               `MQTT subscribe error for topic "${topic}": ${error}`,
             );
+            void this.logsService.safeCreate({
+              level: LOG_LEVEL.ERROR,
+              source: 'mqtt',
+              action: 'mqtt.subscribe.error',
+              message: `Error al suscribirse al tópico "${topic}": ${error.message}`,
+              metadata: { topic },
+            });
             //reject(error);
             return;
           }
@@ -288,6 +341,13 @@ export class MqttService implements OnModuleDestroy, OnModuleInit {
             this.logger.error(
               `MQTT publish error for topic ${topic}: ${error}`,
             );
+            void this.logsService.safeCreate({
+              level: LOG_LEVEL.ERROR,
+              source: 'mqtt',
+              action: 'mqtt.publish.error',
+              message: `Error al publicar en tópico "${topic}": ${error.message}`,
+              metadata: { topic },
+            });
             reject(error);
             return;
           } else {

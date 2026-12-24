@@ -2,6 +2,8 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 import { EmqxApiService } from '../../providers/http/emqx-api.service.js';
+import { LogsService } from '../../logs/services/logs.service.js';
+import { LOG_LEVEL } from '../../../constants/logs.js';
 import type {
   IEmqxBannedParams,
   IEmqxClient,
@@ -59,7 +61,10 @@ function pickFirstOrMerge<T extends Record<string, any>>(
 export class EmqxService {
   private readonly logger = new Logger(EmqxService.name);
 
-  constructor(private readonly emqxApiService: EmqxApiService) {}
+  constructor(
+    private readonly emqxApiService: EmqxApiService,
+    private readonly logsService: LogsService,
+  ) {}
 
   /**
    * @description Devuelve los clientes MQTT actualmente conectados al clúster.
@@ -92,6 +97,13 @@ export class EmqxService {
     const logIfRejected = (name: string, res: PromiseSettledResult<unknown>) => {
       if (res.status === 'rejected') {
         this.logger.warn(`EMQX ${name} query failed: ${String(res.reason)}`);
+        void this.logsService.safeCreate({
+          level: LOG_LEVEL.WARN,
+          source: 'emqx',
+          action: 'emqx.metrics.query_failed',
+          message: `Fallo al consultar métrica EMQX "${name}": ${String(res.reason)}`,
+          metadata: { endpoint: name },
+        });
       }
     };
 
@@ -178,6 +190,13 @@ export class EmqxService {
    */
   public async kickClient(clientId: string) {
     await this.emqxApiService.emqxApiKickClient(clientId);
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.WARN,
+      source: 'emqx',
+      action: 'emqx.client.kicked',
+      message: `Cliente MQTT "${clientId}" desconectado manualmente`,
+      metadata: { clientId },
+    });
     return {
       status: true,
       message: `Client ${clientId} disconnected`,
@@ -202,6 +221,17 @@ export class EmqxService {
    */
   public async addBanned(params: IEmqxBannedParams) {
     await this.emqxApiService.emqxApiPostAddBanned(params);
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.WARN,
+      source: 'emqx',
+      action: 'emqx.banned.added',
+      message: `Baneo añadido en EMQX (${params.as}: ${params.who})`,
+      metadata: {
+        as: params.as,
+        who: params.who,
+        reason: params.reason ?? null,
+      },
+    });
     return {
       status: true,
       message: `Banned ${params.as}: ${params.who}`,
@@ -213,6 +243,13 @@ export class EmqxService {
    */
   public async removeBanned(as: IEmqxBannedParams['as'], who: string) {
     await this.emqxApiService.emqxApiDeleteBanned({ as, who });
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'emqx',
+      action: 'emqx.banned.removed',
+      message: `Baneo eliminado en EMQX (${as}: ${who})`,
+      metadata: { as, who },
+    });
     return {
       status: true,
       message: `Unbanned ${as}: ${who}`,

@@ -8,6 +8,7 @@ import { readFileSync } from 'fs';
 import express from 'express';
 import * as https from 'https';
 import { AllExceptionFilter } from './common/filters/http-exception.filter.js';
+import { LogsService } from './modules/logs/services/logs.service.js';
 import { TimeOutInterceptor } from './common/interceptors/timeout.interceptor.js';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
@@ -37,7 +38,8 @@ async function bootstrap() {
   SwaggerModule.setup('api/v1/docs', app, document);
 
   // filter error messages
-  app.useGlobalFilters(new AllExceptionFilter());
+  const logsService = app.get(LogsService);
+  app.useGlobalFilters(new AllExceptionFilter(logsService));
 
   // global interceptors
   app.useGlobalInterceptors(new TimeOutInterceptor());

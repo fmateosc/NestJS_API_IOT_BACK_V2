@@ -22,12 +22,17 @@ import {
 import { GeneralSettingsAppDto } from '../dtos/general-settings.dto.js';
 import { UpdateGeneralSettingsDto } from '../dtos/update.general-settings.dto.js';
 import { GeneralSettingsAppEntity } from '../entities/general-settings.entity.js';
+import { GetUserInfo } from '../../auth/decorators/user.info.decorator.js';
+import type { IUserInfo } from '../../auth/intefaces/auth.interface.js';
+import { LogsService } from '../../logs/services/logs.service.js';
+import { LOG_LEVEL } from '../../../constants/logs.js';
 
 @Controller('general-settings')
 @UseGuards(AuthGuard, AccessLevelGuard)
 export class GeneralSettingsController {
   constructor(
     private readonly generalSettingsService: GeneralSettingsService,
+    private readonly logsService: LogsService,
   ) {}
 
   /**
@@ -60,8 +65,17 @@ export class GeneralSettingsController {
   @Post('register')
   public async createSettings(
     @Body() newSettingsData: GeneralSettingsAppDto,
+    @GetUserInfo() userInfo: IUserInfo,
   ): Promise<SaveGeneralSettingsResponse> {
-    return await this.generalSettingsService.createSettings(newSettingsData);
+    const result = await this.generalSettingsService.createSettings(newSettingsData);
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'settings',
+      action: 'general_settings.created',
+      message: 'Configuración general de la aplicación creada',
+      userId: userInfo.userId,
+    });
+    return result;
   }
 
   // update general settings by id (solo ROOT)
@@ -70,11 +84,21 @@ export class GeneralSettingsController {
   public async updateSettingById(
     @Param('settingId', ParseUUIDPipe) settingId: string,
     @Body() updatedSettingData: UpdateGeneralSettingsDto,
+    @GetUserInfo() userInfo: IUserInfo,
   ): Promise<SaveGeneralSettingsResponse> {
-    return await this.generalSettingsService.updateSettingById(
+    const result = await this.generalSettingsService.updateSettingById(
       updatedSettingData,
       settingId,
     );
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'settings',
+      action: 'general_settings.updated',
+      message: `Configuración general actualizada (${settingId})`,
+      userId: userInfo.userId,
+      metadata: { settingId },
+    });
+    return result;
   }
 
   // eliminar configuración general (solo ROOT)
@@ -82,7 +106,17 @@ export class GeneralSettingsController {
   @Delete('delete/:settingId')
   public async deleteSettingById(
     @Param('settingId', ParseUUIDPipe) settingId: string,
+    @GetUserInfo() userInfo: IUserInfo,
   ): Promise<{ status: boolean; settings: GeneralSettingsAppEntity }> {
-    return await this.generalSettingsService.deleteSettingById(settingId);
+    const result = await this.generalSettingsService.deleteSettingById(settingId);
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.WARN,
+      source: 'settings',
+      action: 'general_settings.deleted',
+      message: `Configuración general eliminada (${settingId})`,
+      userId: userInfo.userId,
+      metadata: { settingId },
+    });
+    return result;
   }
 }

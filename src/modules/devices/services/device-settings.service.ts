@@ -15,6 +15,8 @@ import { DevicesEntity } from '../entities/devices.entity.js';
 import { MqttService } from '../../providers/mqtt/mqtt.service.js';
 //import { WebsocketsGateway } from '../../providers/websockets/websockets.gateway.js';
 import * as wrapperType from '../../../common/types/wrapper.type.js';
+import { LogsService } from '../../logs/services/logs.service.js';
+import { LOG_LEVEL } from '../../../constants/logs.js';
 
 /**
  * @description Servicio de sincronización bilateral de configuraciones ESP32 ↔ Cloud.
@@ -34,6 +36,7 @@ export class DeviceSettingsService {
     private readonly deviceRepository: Repository<DevicesEntity>,
     @Inject(forwardRef(() => MqttService))
     private readonly mqttService: wrapperType.WrapperType<MqttService>,
+    private readonly logsService: LogsService,
     //private readonly websocketsGateway: WebsocketsGateway,
   ) {}
 
@@ -112,6 +115,15 @@ export class DeviceSettingsService {
     );
     const saved = await this.settingsRepository.save(settings);
 
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'devices',
+      action: 'devices.settings.reported',
+      message: `Configuración reportada por dispositivo "${deviceSerial}" (sincronizado: ${saved.isSynced ? 'sí' : 'no'})`,
+      deviceId: device.id,
+      metadata: { deviceSerial, isSynced: saved.isSynced },
+    });
+
     // Notificar vía WS
     /* this.websocketsGateway.sendMessageWs({
       device_serial: deviceSerial,
@@ -169,7 +181,18 @@ export class DeviceSettingsService {
       );
     }
 
-    return this.settingsRepository.save(settings);
+    const saved = await this.settingsRepository.save(settings);
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'devices',
+      action: 'devices.settings.platform_updated',
+      message: `Configuración de plataforma actualizada para dispositivo ${deviceId}`,
+      deviceId,
+      metadata: { isSynced: saved.isSynced },
+    });
+
+    return saved;
   }
 
   // ─────────────────────────────────────────────────
@@ -243,6 +266,19 @@ export class DeviceSettingsService {
     settings.lastPlatformPush = new Date();
 
     await this.settingsRepository.save(settings);
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'devices',
+      action: 'devices.settings.pushed',
+      message: `Configuración "${action}" enviada al dispositivo "${settings.device.deviceSerial}"`,
+      deviceId,
+      metadata: {
+        action,
+        deviceSerial: settings.device.deviceSerial,
+        topic: commandTopic,
+      },
+    });
 
     return {
       status: true,
@@ -444,6 +480,19 @@ export class DeviceSettingsService {
     this.logger.log(
       `[Settings Sync] Acción "${action}" publicada al "${commandTopic}"`,
     );
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'devices',
+      action: 'devices.command.sent',
+      message: `Comando "${action}" enviado al dispositivo "${device.deviceSerial}"`,
+      deviceId: device.id,
+      metadata: {
+        action,
+        deviceSerial: device.deviceSerial,
+        topic: commandTopic,
+      },
+    });
 
     return {
       status: true,

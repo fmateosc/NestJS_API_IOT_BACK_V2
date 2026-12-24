@@ -196,18 +196,37 @@ export class AuthController {
   @Post('resend-2fa')
   async resend2FA(
     @Body('userId') userId: string,
+    @Req() req: Request,
   ): Promise<{ status: boolean; message: string }> {
     if (!userId) {
       throw new HttpException('User ID is required', HttpStatus.BAD_REQUEST);
     }
 
+    const ip = this.extractClientIp(req);
     const success = await this.usersService.generateAndSendTwoStepCode(userId);
     if (!success) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'auth',
+        action: 'auth.2fa.resend_failed',
+        message: 'Error al reenviar código 2FA: usuario no encontrado',
+        userId,
+        ip,
+      });
       throw new HttpException(
         'User not found or error generating code',
         HttpStatus.NOT_FOUND,
       );
     }
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'auth',
+      action: 'auth.2fa.resent',
+      message: 'Código de verificación 2FA reenviado',
+      userId,
+      ip,
+    });
 
     return {
       status: true,
@@ -250,6 +269,14 @@ export class AuthController {
     }
 
     await this.usersService.generatePasswordResetToken(email, baseUrl);
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'auth',
+      action: 'auth.password_reset.requested',
+      message: `Solicitud de restablecimiento de contraseña para "${email}"`,
+      ip: this.extractClientIp(req),
+      metadata: { email },
+    });
     return {
       status: true,
       // Respondemos exitósamente siempre para evitar Username Enumeration
@@ -299,6 +326,13 @@ export class AuthController {
         await this.usersService.consumeAndRotateToken(token);
       return authTemplates.passwordResetForm(newToken, userName);
     } catch (error: any) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'auth',
+        action: 'auth.password_reset.invalid_token',
+        message: 'Intento de abrir enlace de restablecimiento inválido o expirado',
+        ip: this.extractClientIp(req),
+      });
       return authTemplates.passwordResetResponse(
         false,
         'El enlace de restablecimiento no es válido, ha expirado o ya fue abierto.',
@@ -337,14 +371,29 @@ export class AuthController {
     }
     const loginUrl = `${frontUrl}/auth/login`;
 
+    const ip = this.extractClientIp(req);
     try {
       await this.usersService.resetPasswordWithToken(token, newPassword);
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.INFO,
+        source: 'auth',
+        action: 'auth.password_reset.success',
+        message: 'Contraseña restablecida mediante enlace de recuperación',
+        ip,
+      });
       return authTemplates.passwordResetResponse(
         true,
         'Tu contraseña se ha restablecido correctamente. Ya puedes iniciar sesión.',
         loginUrl,
       );
     } catch (error: any) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'auth',
+        action: 'auth.password_reset.failed',
+        message: `Fallo al restablecer contraseña: ${error?.message || 'error de validación'}`,
+        ip,
+      });
       return authTemplates.passwordResetResponse(
         false,
         error.message || 'No se pudo restablecer la contraseña. Error de validación.',

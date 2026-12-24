@@ -24,6 +24,8 @@ import { QueryBuilderUtil } from '../../../../util/query-builder.util.js';
 import { UpdateTaskDto } from '../dtos/update.task.dto.js';
 import { PaginationDto } from '../../../../common/dtos/pagination.dto.js';
 import { WebsocketsGateway } from '../../../providers/websockets/websockets.gateway.js';
+import { LogsService } from '../../../logs/services/logs.service.js';
+import { LOG_LEVEL } from '../../../../constants/logs.js';
 
 @Injectable()
 export class TaskService implements OnModuleInit {
@@ -39,6 +41,7 @@ export class TaskService implements OnModuleInit {
     private readonly userService: WrapperType<UsersService>,
     @Inject(forwardRef(() => WebsocketsGateway))
     private readonly websocketsGateway: WrapperType<WebsocketsGateway>,
+    private readonly logsService: LogsService,
   ) {}
 
   /**
@@ -156,15 +159,43 @@ export class TaskService implements OnModuleInit {
 
         // Mqtt
         this.mqttService.doPublish(mqttClient, topic, qos, payloadString);
+
+        void this.logsService.safeCreate({
+          level: LOG_LEVEL.INFO,
+          source: 'tasks',
+          action: 'tasks.executed',
+          message: `Tarea "${task.name}" ejecutada en tópico "${topic}"`,
+          userId: task.createUserId?.id ?? null,
+          username: task.createUserId?.username ?? null,
+          metadata: { taskId: task.id, topic },
+        });
       } else {
         this.logger.error(
           'Payload string is undefined. Cannot publish empty payload',
         );
+        void this.logsService.safeCreate({
+          level: LOG_LEVEL.ERROR,
+          source: 'tasks',
+          action: 'tasks.execute.failed',
+          message: `Error al ejecutar tarea "${task.name}": payload vacío`,
+          userId: task.createUserId?.id ?? null,
+          metadata: { taskId: task.id, topic },
+        });
       }
     } else {
       this.logger.error(
         `MQTT client not found for the provided broker or task is not active`,
       );
+      if (task.status) {
+        void this.logsService.safeCreate({
+          level: LOG_LEVEL.ERROR,
+          source: 'tasks',
+          action: 'tasks.execute.failed',
+          message: `Error al ejecutar tarea "${task.name}": cliente MQTT no disponible`,
+          userId: task.createUserId?.id ?? null,
+          metadata: { taskId: task.id, topic: task.topic },
+        });
+      }
     }
   }
 
@@ -197,6 +228,21 @@ export class TaskService implements OnModuleInit {
 
     // llamar a la creacion de la tarea en sistema
     this.addScheduleTask(task);
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'tasks',
+      action: 'tasks.created',
+      message: `Tarea programada "${task.name}" creada`,
+      userId: userInfo.userId,
+      username: user.username,
+      metadata: {
+        taskId: task.id,
+        topic: cleanTopic,
+        days: task.days,
+        time: task.time,
+      },
+    });
 
     return {
       status: true,
@@ -265,6 +311,19 @@ export class TaskService implements OnModuleInit {
 
     this.deleteCronJob(`task_${task.id}`);
     this.addScheduleTask({ ...task, ...updateTaskData });
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'tasks',
+      action: 'tasks.updated',
+      message: `Tarea programada "${task.name || updateTaskData.name}" actualizada`,
+      userId: userInfo.userId,
+      username: task.createUserId?.username ?? null,
+      metadata: {
+        taskId: task.id,
+        fields: Object.keys(updateTaskData),
+      },
+    });
 
     return {
       status: true,
@@ -336,6 +395,16 @@ export class TaskService implements OnModuleInit {
 
       this.deleteCronJob(`task_${existingTask.id}`);
 
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.INFO,
+        source: 'tasks',
+        action: 'tasks.deleted',
+        message: `Tarea programada "${existingTask.name}" eliminada`,
+        userId: userInfo.userId,
+        username: existingTask.createUserId?.username ?? null,
+        metadata: { taskId },
+      });
+
       return {
         status: true,
         message: `La tarea "${existingTask.name}" se eliminó exitosamente`,
@@ -345,6 +414,15 @@ export class TaskService implements OnModuleInit {
       await this.taskRepository.save(existingTask);
 
       this.addScheduleTask(existingTask);
+
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.ERROR,
+        source: 'tasks',
+        action: 'tasks.delete.failed',
+        message: `Error al eliminar tarea "${existingTask.name}"; tarea restaurada`,
+        userId: userInfo.userId,
+        metadata: { taskId },
+      });
 
       throw new HttpException(
         'Fallo al borrar la tarea programada. La tarea se ha restaurado.',

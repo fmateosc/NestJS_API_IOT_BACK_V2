@@ -5,6 +5,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DevicesService } from '../../devices/services/devices.service.js';
 import { MessageEntity } from '../entities/message.entity.js';
+import { LogsService } from '../../logs/services/logs.service.js';
+import { LOG_LEVEL } from '../../../constants/logs.js';
 
 @Injectable()
 export class MessagesService {
@@ -16,6 +18,8 @@ export class MessagesService {
 
     @InjectRepository(MessageEntity)
     private readonly messageRepository: Repository<MessageEntity>,
+
+    private readonly logsService: LogsService,
   ) {}
 
   /**
@@ -34,6 +38,19 @@ export class MessagesService {
       const status: { connected: boolean } = JSON.parse(newMessageData.payload);
 
       isConnected = status.connected;
+
+      void this.logsService.safeCreate({
+        level: isConnected ? LOG_LEVEL.INFO : LOG_LEVEL.WARN,
+        source: 'mqtt',
+        action: isConnected ? 'mqtt.device.online' : 'mqtt.device.offline',
+        message: `Dispositivo "${deviceSerial}" ${isConnected ? 'conectado' : 'desconectado'} en MQTT`,
+        username: newMessageData.username ?? null,
+        metadata: {
+          deviceSerial,
+          connected: isConnected,
+          topic: newMessageData.topic,
+        },
+      });
     }
 
     await this.deviceService.updateDeviceConnection(deviceSerial, isConnected);
@@ -75,6 +92,17 @@ export class MessagesService {
         this.logger.error(
           `Error al guardar la telemetría del cliente. ${newMessageData.clientid}: ${message}`,
         );
+        await this.logsService.safeCreate({
+          level: LOG_LEVEL.ERROR,
+          source: 'mqtt',
+          action: 'mqtt.telemetry.error',
+          message: `Error al guardar telemetría de "${newMessageData.clientid}": ${message}`,
+          username: newMessageData.username ?? null,
+          metadata: {
+            clientid: newMessageData.clientid,
+            topic: newMessageData.topic,
+          },
+        });
       }
     }
   }

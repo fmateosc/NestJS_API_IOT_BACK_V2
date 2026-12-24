@@ -18,6 +18,8 @@ import { UpdateDeviceDto } from '../dtos/update.device.dto.js';
 import { PaginationDto } from '../../../common/dtos/pagination.dto.js';
 import { EmqxApiService } from '../../providers/http/emqx-api.service.js';
 import type { IEmqxBannedResponseData } from '../../../common/interfaces/emqx.interface.js';
+import { LogsService } from '../../logs/services/logs.service.js';
+import { LOG_LEVEL } from '../../../constants/logs.js';
 
 @Injectable()
 export class DevicesService {
@@ -28,6 +30,7 @@ export class DevicesService {
     private readonly deviceRepository: Repository<DevicesEntity>,
     @Inject(forwardRef(() => EmqxApiService))
     private readonly httpEmqxApiService: EmqxApiService,
+    private readonly logsService: LogsService,
   ) {}
 
   /**
@@ -49,6 +52,15 @@ export class DevicesService {
     });
 
     if (existingDevice) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'devices',
+        action: 'devices.create.conflict',
+        message: `Registro de dispositivo rechazado: serial "${newDeviceData.deviceSerial}" ya existe`,
+        userId: userInfo.userId,
+        deviceId: existingDevice.id,
+        metadata: { deviceSerial: newDeviceData.deviceSerial },
+      });
       throw new HttpException(
         `Error en el registro: ya existe un dispositivo con el número de serie "${newDeviceData.deviceSerial}".`,
         HttpStatus.BAD_REQUEST,
@@ -149,12 +161,38 @@ export class DevicesService {
         // Rollback por cualquier excepción imprevista | Rollback for any unforeseen exceptions
         await this.deviceRepository.delete(savedDevice.id);
 
+        await this.logsService.safeCreate({
+          level: LOG_LEVEL.ERROR,
+          source: 'devices',
+          action: 'devices.create.emqx_failed',
+          message: `Error al aprovisionar dispositivo "${savedDevice.deviceSerial}" en EMQX; cambios revertidos`,
+          userId: userInfo.userId,
+          deviceId: savedDevice.id,
+          metadata: {
+            deviceSerial: savedDevice.deviceSerial,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        });
+
         throw new HttpException(
           'Error al crear el dispositivo debido a un error en la API de EMQX. Se han revertido los cambios.',
           HttpStatus.INTERNAL_SERVER_ERROR,
         );
       }
     }
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'devices',
+      action: 'devices.created',
+      message: `Dispositivo "${savedDevice.deviceName}" (${savedDevice.deviceSerial}) creado`,
+      userId: userInfo.userId,
+      deviceId: savedDevice.id,
+      metadata: {
+        deviceSerial: savedDevice.deviceSerial,
+        deviceType: savedDevice.deviceType,
+      },
+    });
 
     return {
       status: true,
@@ -262,6 +300,23 @@ export class DevicesService {
       );
     }
 
+    if (!updateDeviceData.bridgeRuleId) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.INFO,
+        source: 'devices',
+        action: 'devices.updated',
+        message: `Dispositivo "${existingDevice.deviceName}" (${existingDevice.deviceSerial}) actualizado`,
+        userId: userInfo.userId,
+        deviceId,
+        metadata: {
+          deviceSerial: existingDevice.deviceSerial,
+          fields: Object.keys(updateDeviceData),
+          deviceStatus: updateDeviceData.deviceStatus,
+          bridgeRuleEnabled: updateDeviceData.bridgeRuleEnabled,
+        },
+      });
+    }
+
     return {
       status: true,
       message: `El dispositivo con Id "${existingDevice.deviceSerial}" se ha actualizado`,
@@ -325,12 +380,31 @@ export class DevicesService {
       if (failed) {
         // Restauración por fallo en limpieza EMQX
         await this.deviceRepository.save(existingDevice);
+        await this.logsService.safeCreate({
+          level: LOG_LEVEL.ERROR,
+          source: 'devices',
+          action: 'devices.delete.emqx_failed',
+          message: `Error al limpiar dispositivo "${existingDevice.deviceSerial}" en EMQX; registro restaurado`,
+          userId: userInfo.userId,
+          deviceId,
+          metadata: { deviceSerial: existingDevice.deviceSerial },
+        });
         throw new HttpException(
           'Una o varias operaciones de limpieza en EMQX han fallado. Se ha restaurado el registro local para mantener la estabilidad del sistema.',
           HttpStatus.INTERNAL_SERVER_ERROR,
         );
       }
     }
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.WARN,
+      source: 'devices',
+      action: 'devices.deleted',
+      message: `Dispositivo "${existingDevice.deviceName}" (${existingDevice.deviceSerial}) eliminado`,
+      userId: userInfo.userId,
+      deviceId,
+      metadata: { deviceSerial: existingDevice.deviceSerial },
+    });
 
     return {
       status: true,

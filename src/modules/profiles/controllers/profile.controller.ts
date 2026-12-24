@@ -12,11 +12,16 @@ import {
   ProfileService,
   SaveProfileResponse,
 } from '../services/profile.service.js';
+import { LogsService } from '../../logs/services/logs.service.js';
+import { LOG_LEVEL } from '../../../constants/logs.js';
 
 @Controller('profile')
 @UseGuards(AuthGuard, AccessLevelGuard)
 export class ProfileController {
-  constructor(private readonly profileService: ProfileService) {}
+  constructor(
+    private readonly profileService: ProfileService,
+    private readonly logsService: LogsService,
+  ) {}
 
   /**
    * @description Devuelve el perfil del usuario autenticado con el secreto
@@ -46,9 +51,17 @@ export class ProfileController {
     @GetUserInfo() userInfo: IUserInfo,
     @Body() updateProfileData: UpdateprofileDto,
   ): Promise<SaveProfileResponse> {
-    return await this.profileService.updateMyProfile(
+    const result = await this.profileService.updateMyProfile(
       userInfo.userId,
       updateProfileData,
     );
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'users',
+      action: 'profile.updated',
+      message: 'Perfil de usuario actualizado',
+      userId: userInfo.userId,
+    });
+    return result;
   }
 }

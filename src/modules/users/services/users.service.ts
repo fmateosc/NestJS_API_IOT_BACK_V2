@@ -22,6 +22,8 @@ import { PasswordUserDto } from '../dtos/update.password.user.dto.js';
 import { AuthService } from '../../auth/services/auth.service.js';
 import type { WrapperType } from '../../../common/types/wrapper.type.js';
 import { MailService } from '../../providers/mail/mail.service.js';
+import { LogsService } from '../../logs/services/logs.service.js';
+import { LOG_LEVEL } from '../../../constants/logs.js';
 
 @Injectable()
 export class UsersService {
@@ -33,6 +35,7 @@ export class UsersService {
     @Inject(forwardRef(() => AuthService))
     private readonly authService: WrapperType<AuthService>,
     private readonly mailService: MailService,
+    private readonly logsService: LogsService,
   ) {}
 
   /**
@@ -65,6 +68,14 @@ export class UsersService {
         existingUserCheck.username === newUserData.username
           ? 'username'
           : 'email';
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'users',
+        action: 'users.create.conflict',
+        message: `Registro rechazado: ${conflictField} ya existe (${newUserData.username})`,
+        username: newUserData.username,
+        metadata: { conflictField, origin },
+      });
       throw new HttpException(
         `Error en el registro: ya existe un usuario con este ${conflictField}.`,
         HttpStatus.BAD_REQUEST,
@@ -139,6 +150,15 @@ export class UsersService {
         `Error inesperado en la base de datos durante el registro: ${error.message}`,
       );
 
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.ERROR,
+        source: 'users',
+        action: 'users.create.failed',
+        message: `Error de base de datos al registrar usuario "${newUserData.username}": ${error.message}`,
+        username: newUserData.username,
+        metadata: { origin },
+      });
+
       throw new HttpException(
         'El registro ha fallado debido a un error del sistema. Por favor, contacta con el soporte técnico.',
         HttpStatus.INTERNAL_SERVER_ERROR,
@@ -169,6 +189,20 @@ export class UsersService {
       ? `El usuario "${savedUser.username}" se ha creado satisfactoriamente.`
       : `El usuario "${savedUser.username}" se ha creado. Por favor, verifica tu correo electrónico (carpeta de entrada o SPAM) para confirmar la cuenta.`;
 
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'users',
+      action: 'users.created',
+      message: `Usuario "${savedUser.username}" creado (${origin})`,
+      userId: savedUser.id,
+      username: savedUser.username,
+      metadata: {
+        origin,
+        userAccess: savedUser.userAccess,
+        isVerified: isAutoVerified,
+      },
+    });
+
     return {
       status: true,
       message,
@@ -197,6 +231,12 @@ export class UsersService {
       .getOne();
 
     if (!user) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'users',
+        action: 'users.email_verify.failed',
+        message: 'Intento de verificación de correo con token inválido o expirado',
+      });
       throw new HttpException(
         'El token de verificación no es válido o ha expirado.',
         HttpStatus.BAD_REQUEST,
@@ -206,6 +246,15 @@ export class UsersService {
     await this.usersRepository.update(user.id, {
       isVerified: true,
       verificationToken: null as any,
+    });
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'users',
+      action: 'users.email_verified',
+      message: `Correo electrónico verificado para "${user.username}"`,
+      userId: user.id,
+      username: user.username,
     });
 
     return true;
@@ -339,6 +388,24 @@ export class UsersService {
 
     await this.usersRepository.update(userId, updatedUserData);
 
+    const updatedFields = Object.keys(updatedUserData).filter(
+      (k) => k !== 'userLastseen' && k !== 'userLogin',
+    );
+    if (updatedFields.length > 0) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.INFO,
+        source: 'users',
+        action: 'users.updated',
+        message: `Usuario "${existingUser.username}" actualizado`,
+        userId: existingUser.id,
+        username: existingUser.username,
+        metadata: {
+          updatedBy: userInfo.userId,
+          fields: updatedFields.filter((k) => k !== 'password'),
+        },
+      });
+    }
+
     return {
       status: true,
       user: { ...existingUser, ...updatedUserData },
@@ -363,6 +430,14 @@ export class UsersService {
       userInfo.userAccess !== ACCESS_LEVEL.ROOT &&
       userInfo.userId !== userId
     ) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'users',
+        action: 'users.delete.forbidden',
+        message: `Intento no autorizado de eliminar al usuario ${userId}`,
+        userId: userInfo.userId,
+        metadata: { targetUserId: userId },
+      });
       throw new HttpException(
         'No tienes permiso para eliminar a este usuario.',
         HttpStatus.FORBIDDEN,
@@ -373,6 +448,15 @@ export class UsersService {
 
     // Security check: ROOT users cannot be deleted to ensure system stability.
     if (existingUser.userAccess === ACCESS_LEVEL.ROOT) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'users',
+        action: 'users.delete.forbidden_root',
+        message: `Intento bloqueado de eliminar al usuario ROOT "${existingUser.username}"`,
+        userId: userInfo.userId,
+        username: existingUser.username,
+        metadata: { targetUserId: userId },
+      });
       throw new HttpException(
         'ROOT users cannot be deleted from the system',
         HttpStatus.FORBIDDEN,
@@ -385,6 +469,16 @@ export class UsersService {
 
     // 3. Delete user (Cascades to devices, acl, tasks due to DB constraints)
     await this.usersRepository.delete(userId);
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.WARN,
+      source: 'users',
+      action: 'users.deleted',
+      message: `Usuario "${existingUser.username}" eliminado del sistema`,
+      userId: existingUser.id,
+      username: existingUser.username,
+      metadata: { deletedBy: userInfo.userId },
+    });
 
     return {
       status: true,
@@ -417,6 +511,14 @@ export class UsersService {
       !userPasswordData.currentpwd ||
       !(await bcrypt.compare(userPasswordData.currentpwd, user.password))
     ) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'users',
+        action: 'users.password.change_failed',
+        message: `Intento fallido de cambio de contraseña para "${user.username}": contraseña actual incorrecta`,
+        userId: user.id,
+        username: user.username,
+      });
       throw new HttpException(
         'Previous password does not match',
         HttpStatus.BAD_REQUEST,
@@ -447,6 +549,15 @@ export class UsersService {
     );
 
     await this.usersRepository.update(userId, { password: hashedPassword });
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'users',
+      action: 'users.password.changed',
+      message: `Contraseña actualizada para "${user.username}"`,
+      userId: user.id,
+      username: user.username,
+    });
 
     return {
       status: true,
@@ -516,6 +627,15 @@ export class UsersService {
       isTwoStepAuthEnabled: isEnabled,
       twoStepCode: null as any,
       twoStepExpires: null as any,
+    });
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'users',
+      action: 'users.2fa.toggled',
+      message: `Autenticación en dos pasos (2FA) ${isEnabled ? 'activada' : 'desactivada'}`,
+      userId,
+      metadata: { isEnabled },
     });
 
     return true;
