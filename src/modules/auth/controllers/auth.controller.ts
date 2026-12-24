@@ -22,6 +22,8 @@ import { AuthGuard } from '../guard/auth.guard.js';
 import { PublicAccess } from '../decorators/public.decorator.js';
 import type { Request } from 'express';
 import { authTemplates } from '../../providers/mail/templates/auth.templates.js';
+import { LogsService } from '../../logs/services/logs.service.js';
+import { LOG_LEVEL } from '../../../constants/logs.js';
 
 @Controller('auth')
 @UseGuards(AuthGuard, AccessLevelGuard)
@@ -31,7 +33,17 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly usersService: UsersService,
+    private readonly logsService: LogsService,
   ) {}
+
+  private extractClientIp(req: Request): string | null {
+    const forwardedFor = req.headers['x-forwarded-for'];
+    const raw = Array.isArray(forwardedFor)
+      ? forwardedFor[0]
+      : forwardedFor?.split(',')[0]?.trim() || req.ip;
+
+    return raw ? raw.slice(0, 45) : null;
+  }
 
   /**
    * @description Endpoint POST Público Principal. Orquesta las validaciones de acceso
@@ -41,12 +53,25 @@ export class AuthController {
    */
   @PublicAccess()
   @Post('login')
-  async login(@Body() { username, password }: AuthDto): Promise<AuthResponse> {
+  async login(
+    @Body() { username, password }: AuthDto,
+    @Req() req: Request,
+  ): Promise<AuthResponse> {
+    const ip = this.extractClientIp(req);
     const userValidate = await this.authService.validateUser(
       username,
       password,
     );
     if (!userValidate) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'auth',
+        action: 'auth.login.failed',
+        message: `Intento de inicio de sesión fallido para "${username}"`,
+        username,
+        ip,
+        metadata: { reason: 'invalid_credentials' },
+      });
       throw new HttpException(
         `Invalid username or password`,
         HttpStatus.UNAUTHORIZED,
@@ -55,6 +80,16 @@ export class AuthController {
 
     // Feature: Bloquear si no ha verificado su correo
     if (!userValidate.isVerified) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'auth',
+        action: 'auth.login.unverified',
+        message: `Intento de inicio de sesión con cuenta no verificada (${userValidate.username})`,
+        userId: userValidate.id,
+        username: userValidate.username,
+        ip,
+        metadata: { reason: 'unverified_account' },
+      });
       throw new HttpException(
         `Your account is not verified. Please check your email inbox to verify your account.`,
         HttpStatus.UNAUTHORIZED,
@@ -64,6 +99,15 @@ export class AuthController {
     // Feature 2FA check
     if (userValidate.isTwoStepAuthEnabled) {
       await this.usersService.generateAndSendTwoStepCode(userValidate.id);
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.INFO,
+        source: 'auth',
+        action: 'auth.login.2fa_required',
+        message: `Código de verificación 2FA enviado a ${userValidate.username}`,
+        userId: userValidate.id,
+        username: userValidate.username,
+        ip,
+      });
       return {
         requires2FA: true,
         userId: userValidate.id,
@@ -73,6 +117,17 @@ export class AuthController {
 
     const { password: _, ...userWithoutPassword } = userValidate;
     const jwt = await this.authService.generateJWT(userWithoutPassword);
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'auth',
+      action: 'auth.login.success',
+      message: `Inicio de sesión exitoso de ${userValidate.username}`,
+      userId: userValidate.id,
+      username: userValidate.username,
+      ip,
+    });
+
     return jwt;
   }
 
@@ -88,7 +143,9 @@ export class AuthController {
   async verify2FA(
     @Body('userId') userId: string,
     @Body('code') code: string,
+    @Req() req: Request,
   ): Promise<AuthResponse> {
+    const ip = this.extractClientIp(req);
     if (!userId || !code) {
       throw new HttpException(
         'User ID and verification code are required',
@@ -98,6 +155,14 @@ export class AuthController {
 
     const isValid = await this.usersService.verifyTwoStepCode(userId, code);
     if (!isValid) {
+      await this.logsService.safeCreate({
+        level: LOG_LEVEL.WARN,
+        source: 'auth',
+        action: 'auth.2fa.failed',
+        message: 'Código de verificación 2FA inválido o expirado',
+        userId,
+        ip,
+      });
       throw new HttpException(
         'Invalid or expired verification code',
         HttpStatus.UNAUTHORIZED,
@@ -107,6 +172,17 @@ export class AuthController {
     const user = await this.usersService.findOneSimple(userId);
     const { password: _, ...userWithoutPassword } = user;
     const jwt = await this.authService.generateJWT(userWithoutPassword);
+
+    await this.logsService.safeCreate({
+      level: LOG_LEVEL.INFO,
+      source: 'auth',
+      action: 'auth.login.success',
+      message: `Inicio de sesión exitoso con 2FA de ${user.username}`,
+      userId: user.id,
+      username: user.username,
+      ip,
+    });
+
     return jwt;
   }
 

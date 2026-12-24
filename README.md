@@ -73,6 +73,12 @@ $ & "$env:APPDATA\npm\nest.cmd" g mo modules/profiles/profile --flat --no-spec
 $ & "$env:APPDATA\npm\nest.cmd" g s modules/profiles/services/profile --flat --no-spec
 $ & "$env:APPDATA\npm\nest.cmd" g co modules/profiles/controllers/profile --flat --no-spec
 ```
+## logs
+```bash
+$ & "$env:APPDATA\npm\nest.cmd" g mo modules/logs/logs --flat --no-spec
+$ & "$env:APPDATA\npm\nest.cmd" g s modules/logs/services/logs --flat --no-spec
+$ & "$env:APPDATA\npm\nest.cmd" g co modules/logs/controllers/logs --flat --no-spec
+```
 
 ## API Services providers HTTP API
 ```bash

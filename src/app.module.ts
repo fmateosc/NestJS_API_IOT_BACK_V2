@@ -18,6 +18,7 @@ import { TaskModule } from './modules/schedules/task/task.module.js';
 import { GeneralSettingsModule } from './modules/general-settings/general-settings.module.js';
 import { ProfileModule } from './modules/profiles/profile.module.js';
 import { EmqxModule } from './modules/emqx/emqx.module.js';
+import { LogsModule } from './modules/logs/logs.module.js';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { EmqxModule } from './modules/emqx/emqx.module.js';
     GeneralSettingsModule,
     ProfileModule,
     EmqxModule,
+    LogsModule,
   ],
   controllers: [],
   providers: [
